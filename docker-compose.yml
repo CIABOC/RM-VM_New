@@ -1,0 +1,79 @@
+# CIABOC Visitor Management System in Docker: database + backend + web, reachable from other devices.
+# Settings come from .env next to this file (copy .env.example to .env first). Steps: DOCKER.md
+#
+#   docker compose up -d --build     build and start everything -> https://<this-PC-IP>:8443
+#   docker compose down              stop (data is kept in the "pgdata" volume)
+name: ciaboc-vms
+
+services:
+  # ---- PostgreSQL 18. Only reachable from this PC (backups, admin tools), never from the network.
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-ciaboc_vms}
+      POSTGRES_USER: ${DB_USER:-ciaboc_vms}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      TZ: ${APP_TIME_ZONE:-Asia/Colombo}
+    ports:
+      - "127.0.0.1:${DB_HOST_PORT:-5433}:5432"
+    volumes:
+      # PostgreSQL 18 images keep their data under /var/lib/postgresql/<version>/docker
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # ---- Spring Boot API. No published port: it is reached only through the web container (/api).
+  backend:
+    image: ciaboc-vms-backend:latest
+    build:
+      context: backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-ciaboc_vms}
+      DB_USER: ${DB_USER:-ciaboc_vms}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      SERVER_PORT: 8090
+      APP_TIME_ZONE: ${APP_TIME_ZONE:-Asia/Colombo}
+      SESSION_TIMEOUT: ${SESSION_TIMEOUT:-30m}
+      # The site is served over HTTPS, so the session cookie is sent over HTTPS only.
+      SESSION_COOKIE_SECURE: "true"
+      APP_ADMIN_USERNAME: ${APP_ADMIN_USERNAME:?Set APP_ADMIN_USERNAME in .env}
+      APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:?Set APP_ADMIN_PASSWORD in .env}
+      APP_ADMIN_FULL_NAME: ${APP_ADMIN_FULL_NAME:-System Administrator}
+      APP_ADMIN_RESET_PASSWORD: ${APP_ADMIN_RESET_PASSWORD:-false}
+      # Behind nginx: take the browser's address, https and client IP from the X-Forwarded-* headers.
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+      TZ: ${APP_TIME_ZONE:-Asia/Colombo}
+
+  # ---- nginx: the web pages over HTTPS, and /api passed to the backend. Open to the network.
+  frontend:
+    image: ciaboc-vms-frontend:latest
+    build:
+      context: frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      PUBLIC_HTTPS_PORT: ${WEB_HTTPS_PORT:-8443}
+      SITE_HOSTS: ${SITE_HOSTS:-}
+      TZ: ${APP_TIME_ZONE:-Asia/Colombo}
+    ports:
+      - "${WEB_HTTP_PORT:-8080}:80"
+      - "${WEB_HTTPS_PORT:-8443}:443"
+    volumes:
+      # The HTTPS certificate is kept here, so PCs that trusted it keep trusting it after rebuilds.
+      - certs:/etc/nginx/certs
+
+volumes:
+  pgdata:
+  certs:

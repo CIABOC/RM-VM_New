@@ -1,0 +1,74 @@
+# nginx site for CIABOC VMS. ${PUBLIC_HTTPS_PORT} is filled in from the container environment at
+# start; names like $host are nginx variables and are left as they are.
+
+# ---- HTTP: redirects to HTTPS. Also offers the certificate, so reception PCs can install it.
+server {
+  listen 80;
+  server_tokens off;
+
+  location = /certificate.crt {
+    alias /etc/nginx/certs/server.crt;
+    default_type application/x-x509-ca-cert;
+    add_header Content-Disposition 'attachment; filename="ciaboc-vms.crt"';
+  }
+
+  location / {
+    return 301 https://$host:${PUBLIC_HTTPS_PORT}$request_uri;
+  }
+}
+
+# ---- HTTPS: the application. HTTPS is needed for the camera (ID card / photo capture) on other PCs.
+server {
+  listen 443 ssl;
+  http2 on;
+  server_tokens off;
+  root /usr/share/nginx/html;
+
+  ssl_certificate     /etc/nginx/certs/server.crt;
+  ssl_certificate_key /etc/nginx/certs/server.key;
+  ssl_protocols       TLSv1.2 TLSv1.3;
+  ssl_session_cache   shared:SSL:10m;
+
+  # Registration posts both ID card images as base64 JSON (up to 3 MB each before encoding).
+  client_max_body_size 12m;
+
+  gzip on;
+  gzip_types text/css application/javascript application/json image/svg+xml;
+
+  include /etc/nginx/snippets/security-headers.conf;
+
+  # API on the same origin as the pages, so the session and CSRF cookies stay first-party.
+  # The backend must see the address the browser used (host, port, https), or it would treat
+  # requests from other PCs as cross-origin and refuse them.
+  location /api/ {
+    proxy_pass http://backend:8090;
+    proxy_set_header Host              $http_host;
+    proxy_set_header X-Forwarded-Host  $host;
+    proxy_set_header X-Forwarded-Port  ${PUBLIC_HTTPS_PORT};
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+    proxy_set_header X-Real-IP         $remote_addr;
+    proxy_read_timeout 60s;
+  }
+
+  location = /certificate.crt {
+    alias /etc/nginx/certs/server.crt;
+    default_type application/x-x509-ca-cert;
+    add_header Content-Disposition 'attachment; filename="ciaboc-vms.crt"';
+  }
+
+  # Built JS/CSS/fonts have a content hash in their names, so browsers may keep them.
+  location /assets/ {
+    include /etc/nginx/snippets/security-headers.conf;
+    add_header Cache-Control "public, max-age=31536000, immutable" always;
+    try_files $uri =404;
+  }
+
+  # Pages (index.html): browsers must check for a new version every time, otherwise they keep
+  # showing the old screens after an update.
+  location / {
+    include /etc/nginx/snippets/security-headers.conf;
+    add_header Cache-Control "no-cache" always;
+    try_files $uri /index.html;
+  }
+}

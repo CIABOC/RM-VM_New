@@ -1,0 +1,62 @@
+# CIABOC Visitor Management System - backend configuration.
+# Every sensitive or environment-specific value comes from environment variables.
+# For local development they may also be placed in backend/.env (see .env.example);
+# that file is optional and must never be committed.
+
+spring:
+  application:
+    name: ciaboc-vms
+  config:
+    import: optional:file:.env[.properties]
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:ciaboc_vms}
+    username: ${DB_USER:ciaboc_vms}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:10}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate      # Flyway owns the schema; Hibernate only validates it
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+server:
+  port: ${SERVER_PORT:8090}
+  error:
+    include-message: never
+    include-stacktrace: never
+  servlet:
+    session:
+      timeout: ${SESSION_TIMEOUT:30m}
+      cookie:
+        name: CIABOC_VMS_SESSION
+        http-only: true
+        secure: ${SESSION_COOKIE_SECURE:false}
+        same-site: lax
+
+app:
+  time-zone: ${APP_TIME_ZONE:Asia/Colombo}
+  cors:
+    allowed-origins: ${APP_CORS_ORIGINS:http://localhost:5173}
+  admin:
+    # Seeded only when no account with this username exists. Set both before the first start
+    # in production; the password is stored as a BCrypt hash and never logged.
+    username: ${APP_ADMIN_USERNAME:}
+    password: ${APP_ADMIN_PASSWORD:}
+    full-name: ${APP_ADMIN_FULL_NAME:System Administrator}
+    # true = overwrite the stored password with APP_ADMIN_PASSWORD on the next start (rotation)
+    reset-password-on-start: ${APP_ADMIN_RESET_PASSWORD:false}
+
+logging:
+  level:
+    root: INFO
+    lk.gov.ciaboc.vms: INFO
+    AUDIT: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%thread] %logger{36} - %msg%n"

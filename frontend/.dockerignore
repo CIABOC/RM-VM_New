@@ -1,0 +1,6 @@
+# The image installs its own (Linux) node_modules; never copy this PC's.
+node_modules
+dist
+.env
+.env.*
+*.log
