@@ -1,4 +1,5 @@
 import {
+  ArrowDown,
   ChevronLeft,
   ChevronRight,
   DoorOpen,
@@ -25,6 +26,15 @@ import { Alert, cn, CustodyStatusBadge, Spinner, VisitorStatusBadge } from '../c
 import { formatDateTime, todayIso } from '../lib/format'
 
 const PAGE_SIZE = 20
+
+/**
+ * Most recent check-in first (ties: the later registration first), the same order as the backend.
+ * Status plays no part, so checking a visitor out never moves their row.
+ */
+function byCheckInTime(a: VisitorSummary, b: VisitorSummary): number {
+  const diff = Date.parse(b.checkInTime) - Date.parse(a.checkInTime)
+  return diff !== 0 ? diff : b.id - a.id
+}
 
 export function VisitorsPage() {
   const { user } = useAuth()
@@ -108,6 +118,8 @@ export function VisitorsPage() {
     setSearchText('')
     setParams(new URLSearchParams(), { replace: true })
   }
+
+  const rows = useMemo(() => (data ? [...data.content].sort(byCheckInTime) : []), [data])
 
   const range = useMemo(() => {
     if (!data || data.totalElements === 0) return null
@@ -203,7 +215,11 @@ export function VisitorsPage() {
                 <th className="px-3 py-3">Visitor Ref.</th>
                 <th className="px-3 py-3">NIC / Passport</th>
                 <th className="px-3 py-3">Visitor Name</th>
-                <th className="px-3 py-3">Check-in</th>
+                <th className="px-3 py-3" aria-sort="descending" title="Sorted by check-in time, most recent first">
+                  <span className="inline-flex items-center gap-1 text-navy-800">
+                    Check-in <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                </th>
                 <th className="px-3 py-3">Check-out</th>
                 <th className="px-3 py-3">Status</th>
                 <th className="px-3 py-3">Device Custody</th>
@@ -211,7 +227,7 @@ export function VisitorsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {data?.content.map((v) => (
+              {rows.map((v) => (
                 <tr
                   key={v.id}
                   className={cn(

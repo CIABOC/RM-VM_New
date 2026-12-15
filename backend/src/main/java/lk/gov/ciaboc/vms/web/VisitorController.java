@@ -11,6 +11,7 @@ import lk.gov.ciaboc.vms.dto.VisitorDtos.VisitorDetailResponse;
 import lk.gov.ciaboc.vms.dto.VisitorDtos.VisitorLookupResponse;
 import lk.gov.ciaboc.vms.dto.VisitorDtos.VisitorRegistrationRequest;
 import lk.gov.ciaboc.vms.dto.VisitorDtos.VisitorSummaryResponse;
+import lk.gov.ciaboc.vms.dto.VisitorDtos.VisitorUpdateRequest;
 import lk.gov.ciaboc.vms.security.AppUserPrincipal;
 import lk.gov.ciaboc.vms.service.IdCardImageService;
 import lk.gov.ciaboc.vms.service.VisitorService;
@@ -24,6 +25,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -49,7 +51,7 @@ public class VisitorController {
         return visitors.register(request, principal);
     }
 
-    /** Paged visitor list with optional filters; visitors currently inside are listed first. */
+    /** Paged visitor list with optional filters, most recent check-in first. */
     @GetMapping
     public PageResponse<VisitorSummaryResponse> list(
             @RequestParam(required = false) String q,
@@ -93,6 +95,12 @@ public class VisitorController {
                 .cacheControl(CacheControl.noStore())
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline")
                 .body(image.getImageData());
+    }
+
+    /** Corrects the personal and visit details of a visit (receptionists and administrators). */
+    @PutMapping("/{id:\\d+}")
+    public VisitorDetailResponse update(@PathVariable Long id, @Valid @RequestBody VisitorUpdateRequest request) {
+        return visitors.update(id, request);
     }
 
     @PostMapping("/{id:\\d+}/checkout")

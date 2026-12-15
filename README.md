@@ -71,7 +71,7 @@ Errors share one shape: `{ status, code, message, fieldErrors?, details? }`.
 | POST | `/api/auth/password` | `{currentPassword, newPassword}`: any user changes their own password (**My Account** page). Wrong current passwords count towards the sign-in lock. Other sessions are signed out |
 | GET | `/api/dashboard/statistics` | Checked in today (`checkedInToday`), currently inside, checked out today, items in custody |
 | POST | `/api/visitors` | Register (optional `custodyItems[]`) → `201` with the full record |
-| GET | `/api/visitors` | `q, date, status, departmentId, page, size`. Inside first. ID numbers masked |
+| GET | `/api/visitors` | `q, date, status, departmentId, page, size`. Most recent check-in first. ID numbers masked |
 | GET | `/api/visitors/search` | Same as the list, `q` required |
 | GET | `/api/visitors/lookup?identificationNumber=` | Returning-visitor prefill + active-visit check |
 | GET | `/api/visitors/{id}` | Full unmasked record (audited) |

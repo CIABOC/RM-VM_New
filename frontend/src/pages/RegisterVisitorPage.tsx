@@ -17,45 +17,20 @@ import {
   UserPlus,
   Users,
 } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toApiError } from '../api/client'
 import { lookupApi, visitorApi } from '../api/endpoints'
-import type { Category, Department, Gender, PersonToMeet, VisitorDetail, VisitorLookup } from '../api/types'
+import type { Category, Department, PersonToMeet, VisitorDetail, VisitorLookup } from '../api/types'
+import { Field, ManualEntry } from '../components/FormFields'
 import { IdCardCapture } from '../components/IdCardCapture'
 import { Alert, cn, CustodyStatusBadge, DetailItem, SectionTitle, Spinner, VisitorStatusBadge } from '../components/ui'
 import { toUpload, type CapturedImage } from '../lib/images'
 import { formatDateTime } from '../lib/format'
-import {
-  decodeNic,
-  EMAIL_PATTERN,
-  ID_PATTERN,
-  NAME_PATTERN,
-  normalizeId,
-  normalizePhone,
-  PHONE_PATTERN,
-} from '../lib/validation'
+import { decodeNic, ID_PATTERN, normalizeId } from '../lib/validation'
+import { OTHER, toDetailsPayload, validateVisitorDetails, type VisitorDetailsForm } from '../lib/visitorForm'
 
-interface FormState {
-  identificationNumber: string
-  fullName: string
-  address: string
-  phoneNumber: string
-  email: string
-  gender: Gender | ''
-  categoryId: string
-  /** Typed purpose when the category is "Other". */
-  categoryOther: string
-  /** A department id, OTHER (typed manually) or '' (not given). */
-  departmentId: string
-  departmentOther: string
-  /** A person id, OTHER (typed manually) or '' (not given). */
-  personToMeetId: string
-  personToMeetOther: string
-}
-
-/** Select value meaning "Other – type it manually". */
-const OTHER = 'OTHER'
+type FormState = VisitorDetailsForm
 
 interface ItemRow {
   key: number
@@ -90,28 +65,7 @@ const newRow = (itemName = ''): ItemRow => ({ key: ++rowKey, itemName, tokenNumb
 const fieldId = (key: string) => key.replace(/[[\].]+/g, '-').replace(/-$/, '')
 
 function validate(form: FormState, custodyEnabled: boolean, items: ItemRow[], purposeNeedsDetails: boolean): Errors {
-  const e: Errors = {}
-  const id = normalizeId(form.identificationNumber)
-  if (!id) e.identificationNumber = 'NIC / Passport number is required'
-  else if (!ID_PATTERN.test(id)) e.identificationNumber = 'Enter a valid NIC (e.g. 199012345678 or 901234567V) or passport number'
-
-  if (!form.fullName.trim()) e.fullName = 'Visitor full name is required'
-  else if (!NAME_PATTERN.test(form.fullName.trim())) e.fullName = 'Use letters, spaces, dots, hyphens and apostrophes only'
-
-  if (!form.address.trim()) e.address = 'Residential address is required'
-
-  const phone = normalizePhone(form.phoneNumber)
-  if (!phone) e.phoneNumber = 'Phone number is required'
-  else if (!PHONE_PATTERN.test(phone)) e.phoneNumber = 'Enter a valid phone number, e.g. 0771234567 or +94771234567'
-
-  if (form.email.trim() && !EMAIL_PATTERN.test(form.email.trim())) e.email = 'Enter a valid email address'
-  if (!form.gender) e.gender = 'Select the gender'
-  if (!form.categoryId) e.categoryId = 'Select the purpose of visit'
-  else if (purposeNeedsDetails && !form.categoryOther.trim()) e.categoryOther = 'Type the purpose of the visit'
-  // Department and person to meet are optional, but "Other" needs the typed value.
-  if (form.departmentId === OTHER && !form.departmentOther.trim()) e.departmentOther = 'Type the department name'
-  if (form.personToMeetId === OTHER && !form.personToMeetOther.trim()) e.personToMeetOther = 'Type the name of the person to meet'
-
+  const e: Errors = validateVisitorDetails(form, purposeNeedsDetails)
   if (custodyEnabled) {
     items.forEach((item, i) => {
       if (!item.itemName.trim()) e[`custodyItems[${i}].itemName`] = 'Item / device name is required'
@@ -288,22 +242,11 @@ export function RegisterVisitorPage() {
     setSubmitting(true)
     try {
       const result = await visitorApi.register({
-        identificationNumber: normalizedId,
-        fullName: form.fullName.trim(),
-        address: form.address.trim(),
+        ...toDetailsPayload(form, purposeNeedsDetails),
         // Not shown on screen: decoded from a NIC (the backend decodes it too), or kept from a
         // returning passport visitor's earlier record.
         dateOfBirth: decodeNic(normalizedId)?.dateOfBirth
           ?? (lookedUpId.current === normalizedId ? lookup?.dateOfBirth ?? null : null),
-        phoneNumber: normalizePhone(form.phoneNumber),
-        email: form.email.trim() || null,
-        gender: form.gender as Gender,
-        categoryId: Number(form.categoryId),
-        categoryOther: purposeNeedsDetails ? form.categoryOther.trim() : null,
-        departmentId: form.departmentId && form.departmentId !== OTHER ? Number(form.departmentId) : null,
-        departmentOther: form.departmentId === OTHER ? form.departmentOther.trim() : null,
-        personToMeetId: form.personToMeetId && form.personToMeetId !== OTHER ? Number(form.personToMeetId) : null,
-        personToMeetOther: form.personToMeetId === OTHER ? form.personToMeetOther.trim() : null,
         custodyItems: custodyEnabled
           ? items.map((i) => ({
               itemName: i.itemName.trim(),
@@ -797,71 +740,6 @@ function PageHeader() {
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-navy-900">Visitor Check-In</h1>
         <p className="mt-1 text-sm text-muted">Fields marked <span className="text-red-600">*</span> are required.</p>
       </div>
-    </div>
-  )
-}
-
-function Field({ id, label, required, optional, error, hint, className, compact, children }: {
-  id: string
-  label: string
-  required?: boolean
-  optional?: boolean
-  error?: string
-  hint?: string
-  className?: string
-  compact?: boolean
-  children: ReactNode
-}) {
-  return (
-    <div className={className}>
-      <label htmlFor={id} className={cn('label', compact && 'whitespace-nowrap text-xs')}>
-        {label}
-        {required && <span className="ml-0.5 text-red-600">*</span>}
-        {optional && <span className="ml-1.5 text-xs font-normal text-muted">(optional)</span>}
-      </label>
-      {children}
-      {error ? (
-        <p className="mt-1.5 flex items-center gap-1 text-xs font-medium text-red-700" role="alert">
-          <AlertCircle className="h-3.5 w-3.5 shrink-0" /> {error}
-        </p>
-      ) : hint ? (
-        <p className="mt-1.5 text-xs text-muted">{hint}</p>
-      ) : null}
-    </div>
-  )
-}
-
-/** Text box shown under a dropdown when "Other" is chosen; focused as soon as it appears. */
-function ManualEntry({ id, label, placeholder, value, onChange, onBlur, error }: {
-  id: string
-  label: string
-  placeholder: string
-  value: string
-  onChange: (value: string) => void
-  onBlur: () => void
-  error?: string
-}) {
-  return (
-    <div className="rounded-md border-l-[3px] border-gold-500 bg-gold-50/60 py-2 pl-3 pr-2">
-      <label htmlFor={id} className="mb-1 block text-xs font-medium text-ink">
-        {label}<span className="ml-0.5 text-red-600">*</span>
-      </label>
-      <input
-        id={id}
-        className={cn('input', error && 'input-error')}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onBlur={onBlur}
-        placeholder={placeholder}
-        maxLength={150}
-        autoFocus
-        autoComplete="off"
-      />
-      {error && (
-        <p className="mt-1.5 flex items-center gap-1 text-xs font-medium text-red-700" role="alert">
-          <AlertCircle className="h-3.5 w-3.5 shrink-0" /> {error}
-        </p>
-      )}
     </div>
   )
 }

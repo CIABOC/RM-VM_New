@@ -31,6 +31,7 @@ public class AuditService {
     public static final String LOGOUT = "LOGOUT";
     public static final String VISITOR_REGISTERED = "VISITOR_REGISTERED";
     public static final String VISITOR_VIEWED = "VISITOR_VIEWED";
+    public static final String VISITOR_UPDATED = "VISITOR_UPDATED";
     public static final String VISITOR_LOOKUP = "VISITOR_LOOKUP";
     public static final String ID_CARD_VIEWED = "ID_CARD_VIEWED";
     public static final String VISITOR_CHECKED_OUT = "VISITOR_CHECKED_OUT";

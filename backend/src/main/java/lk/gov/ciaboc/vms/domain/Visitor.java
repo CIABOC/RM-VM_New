@@ -123,6 +123,31 @@ public class Visitor {
         this.updatedAt = now;
     }
 
+    /**
+     * Corrects the personal and visit details. Reference, times, status and the receptionists who
+     * checked the visitor in / out never change. Callers validate the values; see VisitorService#update.
+     */
+    public void updateDetails(String fullName, String identificationNumber, String address,
+                              LocalDate dateOfBirth, String phoneNumber, String email, Gender gender,
+                              VisitCategory category, String categoryOther,
+                              Department department, String departmentOther,
+                              PersonToMeet personToMeet, String personToMeetOther, Instant now) {
+        this.fullName = fullName;
+        this.identificationNumber = identificationNumber;
+        this.address = address;
+        this.dateOfBirth = dateOfBirth;
+        this.phoneNumber = phoneNumber;
+        this.email = email;
+        this.gender = gender;
+        this.category = category;
+        this.categoryOther = categoryOther;
+        this.department = department;
+        this.departmentOther = department == null ? departmentOther : null;
+        this.personToMeet = personToMeet;
+        this.personToMeetOther = personToMeet == null ? personToMeetOther : null;
+        this.updatedAt = now;
+    }
+
     /** Callers must have verified that no custody item is pending; see VisitorService#checkout. */
     public void checkOut(Instant now, AppUser by) {
         if (status != VisitorStatus.INSIDE) {

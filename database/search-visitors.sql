@@ -7,7 +7,7 @@
 -- -------------------------------------------------------------------------------------
 -- 1. MAIN SEARCH - edit the values in "params", leave NULL to ignore a filter.
 --    Matches the Visitors page: name or NIC/passport (partial match, any case, spaces
---    and dashes ignored), check-in date, status and department. People inside first.
+--    and dashes ignored), check-in date, status and department. Most recent check-in first.
 -- -------------------------------------------------------------------------------------
 WITH params AS (
     SELECT
@@ -57,7 +57,7 @@ WHERE
     AND (f.status IS NULL OR v.status = upper(f.status))
     AND (f.department IS NULL
         OR COALESCE(d.department_name, v.department_other) ILIKE '%' || f.department || '%')
-ORDER BY (v.status = 'INSIDE') DESC, v.check_in_time DESC
+ORDER BY v.check_in_time DESC, v.id DESC
 LIMIT 200;
 
 

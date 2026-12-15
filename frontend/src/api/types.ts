@@ -65,6 +65,12 @@ export interface VisitorRegistrationRequest {
   idCardBack: ImageUpload | null
 }
 
+/** Correction of a visit's personal and visit details (PUT /visitors/{id}). */
+export type VisitorUpdateRequest = Omit<
+  VisitorRegistrationRequest,
+  'dateOfBirth' | 'custodyItems' | 'idCardFront' | 'idCardBack'
+>
+
 /** Image sent inline: base64 without the data-URL prefix. */
 export interface ImageUpload {
   contentType: string

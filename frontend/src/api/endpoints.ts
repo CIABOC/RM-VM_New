@@ -21,6 +21,7 @@ import type {
   VisitorQuery,
   VisitorRegistrationRequest,
   VisitorSummary,
+  VisitorUpdateRequest,
 } from './types'
 
 export const authApi = {
@@ -89,6 +90,8 @@ export const visitorApi = {
   list: (query: VisitorQuery, signal?: AbortSignal) =>
     api.get<Page<VisitorSummary>>('/visitors', { params: cleanParams(query), signal }).then((r) => r.data),
   get: (id: number) => api.get<VisitorDetail>(`/visitors/${id}`).then((r) => r.data),
+  /** Corrects personal and visit details; reference, times, status and custody are unchanged. */
+  update: (id: number, body: VisitorUpdateRequest) => api.put<VisitorDetail>(`/visitors/${id}`, body).then((r) => r.data),
   lookup: (identificationNumber: string, signal?: AbortSignal) =>
     api.get<VisitorLookup>('/visitors/lookup', { params: { identificationNumber }, signal }).then((r) => r.data),
   checkout: (id: number) => api.post<VisitorDetail>(`/visitors/${id}/checkout`).then((r) => r.data),

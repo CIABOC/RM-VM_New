@@ -21,6 +21,69 @@ public final class VisitorDtos {
     private VisitorDtos() {
     }
 
+    /** The visitor's personal and visit details, shared by registration and editing. */
+    public interface VisitorDetailsInput {
+        String fullName();
+        String identificationNumber();
+        String address();
+        String phoneNumber();
+        String email();
+        Gender gender();
+        Long categoryId();
+        String categoryOther();
+        Long departmentId();
+        String departmentOther();
+        Long personToMeetId();
+        String personToMeetOther();
+    }
+
+    /**
+     * Correction of a visit's personal and visit details. Reference number, check-in / check-out
+     * times, status, custody items and identity card images cannot be changed here.
+     */
+    public record VisitorUpdateRequest(
+            @NotBlank(message = "Visitor full name is required")
+            @Size(max = 150, message = "Name must be 150 characters or less")
+            @Pattern(regexp = "^[\\p{L}][\\p{L}\\p{M} .'-]*$",
+                    message = "Name may contain letters, spaces, dots, hyphens and apostrophes only")
+            String fullName,
+
+            @NotBlank(message = "NIC / Passport number is required")
+            @Size(max = 30, message = "Identification number is too long")
+            String identificationNumber,
+
+            @NotBlank(message = "Residential address is required")
+            @Size(max = 300, message = "Address must be 300 characters or less")
+            String address,
+
+            @NotBlank(message = "Phone number is required")
+            @Size(max = 25, message = "Phone number is too long")
+            String phoneNumber,
+
+            @Email(regexp = "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", message = "Enter a valid email address")
+            @Size(max = 150, message = "Email must be 150 characters or less")
+            String email,
+
+            @NotNull(message = "Gender is required")
+            Gender gender,
+
+            @NotNull(message = "Purpose of visit is required")
+            Long categoryId,
+
+            @Size(max = 150, message = "Purpose must be 150 characters or less")
+            String categoryOther,
+
+            Long departmentId,
+
+            @Size(max = 150, message = "Department must be 150 characters or less")
+            String departmentOther,
+
+            Long personToMeetId,
+
+            @Size(max = 150, message = "Name must be 150 characters or less")
+            String personToMeetOther) implements VisitorDetailsInput {
+    }
+
     /**
      * Registration payload. Check-in time, status and reference number are deliberately absent:
      * the backend generates them.
@@ -87,7 +150,7 @@ public final class VisitorDtos {
             ImageUpload idCardFront,
 
             /** Optional photo of the back of the identity card. */
-            ImageUpload idCardBack) {
+            ImageUpload idCardBack) implements VisitorDetailsInput {
     }
 
     /** An image sent inline as base64 (the frontend compresses it to JPEG first). */

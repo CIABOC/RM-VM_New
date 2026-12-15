@@ -1,10 +1,11 @@
-import { AlertTriangle, Eye, IdCard, LogOut, Package, Plus, ShieldCheck, Trash2, X } from 'lucide-react'
+import { AlertTriangle, Eye, IdCard, LogOut, Package, Pencil, Plus, ShieldCheck, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { toApiError } from '../api/client'
 import { custodyApi, visitorApi } from '../api/endpoints'
 import type { Custody, IdCardSide, VisitorCustodyStatus, VisitorDetail } from '../api/types'
 import { formatDateTime, genderLabel } from '../lib/format'
 import { CustodyItemList } from './CustodyItemList'
+import { EditVisitorDialog } from './EditVisitorDialog'
 import { useToast } from './Toast'
 import { Alert, CustodyStatusBadge, DetailItem, Modal, Spinner, VisitorStatusBadge } from './ui'
 
@@ -14,10 +15,12 @@ function deriveCustodyStatus(items: Custody[]): VisitorCustodyStatus {
 }
 
 /** Full, unmasked visitor record (access is audited by the backend). */
-export function VisitorDetailsDrawer({ visitorId, readOnly = false, onClose, onCheckout, onDelete, onChanged }: {
+export function VisitorDetailsDrawer({ visitorId, readOnly = false, canEdit = true, onClose, onCheckout, onDelete, onChanged }: {
   visitorId: number | null
   /** View-only (administrators): no checkout, custody release or new custody items. */
   readOnly?: boolean
+  /** Offers "Edit details" to correct personal and visit details (receptionists and administrators). */
+  canEdit?: boolean
   /** Administrators only: offers "Delete record" in the footer. */
   onDelete?: (visitor: VisitorDetail) => void
   onClose: () => void
@@ -26,6 +29,8 @@ export function VisitorDetailsDrawer({ visitorId, readOnly = false, onClose, onC
 }) {
   const [visitor, setVisitor] = useState<VisitorDetail | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [editing, setEditing] = useState<VisitorDetail | null>(null)
+  const closeEditor = useCallback(() => setEditing(null), [])
 
   const load = useCallback(async (id: number) => {
     setError(null)
@@ -38,6 +43,7 @@ export function VisitorDetailsDrawer({ visitorId, readOnly = false, onClose, onC
 
   useEffect(() => {
     setVisitor(null)
+    setEditing(null)
     if (visitorId !== null) load(visitorId)
   }, [visitorId, load])
 
@@ -79,9 +85,17 @@ export function VisitorDetailsDrawer({ visitorId, readOnly = false, onClose, onC
               <div className="mt-2 h-6 w-48 animate-pulse rounded bg-white/10" />
             )}
           </div>
-          <button onClick={onClose} className="rounded-md p-1.5 text-white/70 hover:bg-white/10 hover:text-white" aria-label="Close details">
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            {visitor && canEdit && (
+              <button onClick={() => setEditing(visitor)}
+                className="inline-flex items-center gap-1.5 rounded-md border border-white/25 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/10">
+                <Pencil className="h-4 w-4" /> Edit details
+              </button>
+            )}
+            <button onClick={onClose} className="rounded-md p-1.5 text-white/70 hover:bg-white/10 hover:text-white" aria-label="Close details">
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </header>
 
         <div className="flex-1 overflow-y-auto px-6 py-6">
@@ -181,6 +195,16 @@ export function VisitorDetailsDrawer({ visitorId, readOnly = false, onClose, onC
           </footer>
         )}
       </aside>
+
+      <EditVisitorDialog
+        visitor={editing}
+        onClose={closeEditor}
+        onSaved={(updated) => {
+          setVisitor(updated)
+          setEditing(null)
+          onChanged()
+        }}
+      />
     </div>
   )
 }
