@@ -5,11 +5,17 @@ import type {
   AdminDepartment,
   AdminPerson,
   AdminUser,
+  CompanyVehicle,
+  CompanyVehicleRequest,
   Category,
   Custody,
   CustodyItemPreset,
   DashboardStatistics,
   Department,
+  GateCheckInRequest,
+  GateDashboard,
+  GateEntry,
+  GateEntryQuery,
   IdCardSide,
   Page,
   PersonToMeet,
@@ -27,6 +33,7 @@ import type {
 export const authApi = {
   csrf: () => api.get('/auth/csrf'),
   me: () => api.get<User>('/auth/me').then((r) => r.data),
+  /** One sign-in for both systems; the page opened afterwards depends on the role. */
   login: (username: string, password: string) =>
     api.post<User>('/auth/login', { username, password }).then((r) => r.data),
   logout: () => api.post('/auth/logout'),
@@ -66,6 +73,8 @@ export const adminApi = {
     resetPassword: (id: number, password: string) =>
       api.post<AdminUser>(`/admin/users/${id}/password`, { password }).then((r) => r.data),
   },
+  /** The company vehicles offered in the gate check-in dropdown (lists include inactive ones). */
+  companyVehicles: referenceDataApi<CompanyVehicle, CompanyVehicleRequest>('company-vehicles'),
   visitors: {
     /** Permanent; refused while the visitor still has devices held at reception. */
     remove: (id: number, reason: string) => api.delete(`/admin/visitors/${id}`, { data: { reason } }).then(() => undefined),
@@ -79,7 +88,7 @@ export const adminApi = {
   custodyItems: referenceDataApi<AdminCustodyItem, Omit<AdminCustodyItem, 'id'>>('custody-items'),
 }
 
-function cleanParams(query: VisitorQuery) {
+function cleanParams(query: VisitorQuery | GateEntryQuery) {
   return Object.fromEntries(
     Object.entries(query).filter(([, value]) => value !== undefined && value !== null && value !== ''),
   )
@@ -104,4 +113,16 @@ export const custodyApi = {
   add: (visitorId: number, itemName: string, itemDescription: string, tokenNumber: string, quantity: number) =>
     api.post<Custody>('/custody', { visitorId, itemName, itemDescription, tokenNumber, quantity }).then((r) => r.data),
   release: (id: number) => api.post<Custody>(`/custody/${id}/release`).then((r) => r.data),
+}
+
+/** Vehicle gate log: vehicles coming in (check-in) and going out (check-out) through the gate. */
+export const vehicleApi = {
+  /** Active company vehicles for the check-in dropdown. */
+  companyVehicles: () => api.get<CompanyVehicle[]>('/vehicles/company-vehicles').then((r) => r.data),
+  dashboard: () => api.get<GateDashboard>('/vehicles/gate/dashboard').then((r) => r.data),
+  inside: () => api.get<GateEntry[]>('/vehicles/gate/inside').then((r) => r.data),
+  history: (query: GateEntryQuery, signal?: AbortSignal) =>
+    api.get<Page<GateEntry>>('/vehicles/gate/entries', { params: cleanParams(query), signal }).then((r) => r.data),
+  checkIn: (body: GateCheckInRequest) => api.post<GateEntry>('/vehicles/gate/check-in', body).then((r) => r.data),
+  checkOut: (id: number) => api.post<GateEntry>(`/vehicles/gate/entries/${id}/check-out`).then((r) => r.data),
 }

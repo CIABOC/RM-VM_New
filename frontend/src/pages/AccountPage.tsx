@@ -6,6 +6,7 @@ import { useAuth } from '../auth/AuthContext'
 import { useToast } from '../components/Toast'
 import { Alert, cn, DetailItem, SectionTitle, Spinner } from '../components/ui'
 import { FormField } from './admin/adminUi'
+import { ROLE_LABELS } from '../lib/access'
 
 const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).{8,128}$/
 const PASSWORD_RULE = 'At least 8 characters, including a letter and a number'
@@ -87,7 +88,7 @@ export function AccountPage() {
           <DetailItem label="Role">
             {user?.role === 'ADMIN' ? (
               <span className="inline-flex items-center gap-1 font-semibold text-gold-700"><ShieldCheck className="h-4 w-4" /> Administrator</span>
-            ) : 'Receptionist'}
+            ) : user ? ROLE_LABELS[user.role] : ''}
           </DetailItem>
         </dl>
       </section>

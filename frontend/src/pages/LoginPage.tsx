@@ -4,9 +4,15 @@ import { Navigate, useNavigate } from 'react-router-dom'
 import { toApiError } from '../api/client'
 import { useAuth } from '../auth/AuthContext'
 import { Alert, Emblem, Spinner } from '../components/ui'
+import { homeFor } from '../lib/access'
 
+/**
+ * The only sign-in page, for every account of both systems (same accounts and session). After signing
+ * in, administrators and reception staff open Visitor Management and gate officers (vehicle managers)
+ * open Vehicle Management.
+ */
 export function LoginPage() {
-  const { status, login, sessionExpired } = useAuth()
+  const { status, user, login, sessionExpired } = useAuth()
   const navigate = useNavigate()
 
   const [username, setUsername] = useState('')
@@ -15,8 +21,8 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  if (status === 'authenticated') {
-    return <Navigate to="/" replace />
+  if (status === 'authenticated' && user) {
+    return <Navigate to={homeFor(user.role)} replace />
   }
 
   const handleSubmit = async (e: FormEvent) => {
@@ -28,9 +34,9 @@ export function LoginPage() {
     setSubmitting(true)
     setError(null)
     try {
-      await login(username.trim(), password)
+      const me = await login(username.trim(), password)
       // Every sign-in starts on the dashboard, never on the page the previous user was viewing.
-      navigate('/', { replace: true })
+      navigate(homeFor(me.role), { replace: true })
     } catch (err) {
       const apiError = toApiError(err)
       setError(apiError.status === 401 ? 'Invalid username or password.' : apiError.message)
@@ -64,14 +70,14 @@ export function LoginPage() {
             </h1>
             <div className="mt-4 flex items-center gap-3">
               <span className="h-px w-10 bg-gold-500/70" />
-              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-gold-400">Visitor Management System</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-gold-400">Visitor &amp; Vehicle Management</p>
               <span className="h-px w-10 bg-gold-500/70" />
             </div>
           </div>
 
           <div className="rounded-xl bg-white p-8 shadow-2xl">
             <h2 className="text-lg font-semibold text-navy-900">Sign in</h2>
-            <p className="mt-1 text-sm text-muted">Authorised reception staff and administrators only.</p>
+            <p className="mt-1 text-sm text-muted">Authorised reception staff, gate officers and administrators only.</p>
 
             {sessionExpired && !error && (
               <Alert tone="warning" icon={<AlertCircle className="h-4 w-4" />} className="mt-5">

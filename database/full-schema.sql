@@ -1,14 +1,14 @@
 -- =====================================================================================
 -- CIABOC Visitor Management System - complete database schema (current version)
 --
--- Consolidated equivalent of the Flyway migrations V1-V8 in
+-- Consolidated equivalent of the Flyway migrations V1-V10 in
 -- backend/src/main/resources/db/migration. Use it for review, documentation or a
 -- manual installation.
 --
 -- NOTE: normally you do NOT run this file. Create the empty database with
 -- create-database.sql and start the backend: Flyway builds the schema itself.
 -- If you do install it manually, Flyway must then be baselined (spring.flyway.baseline-
--- on-migrate=true with baseline-version 8), otherwise it refuses a non-empty schema.
+-- on-migrate=true with baseline-version 10), otherwise it refuses a non-empty schema.
 -- =====================================================================================
 
 -- Trigram index support for fast "contains" searches on names and ID numbers.
@@ -20,7 +20,7 @@ CREATE TABLE app_user (
     username       VARCHAR(50)  NOT NULL,
     password_hash  VARCHAR(100) NOT NULL,                -- BCrypt hash, never plain text
     full_name      VARCHAR(150) NOT NULL,
-    role           VARCHAR(30)  NOT NULL CHECK (role IN ('ADMIN', 'RECEPTIONIST')),
+    role           VARCHAR(30)  NOT NULL CHECK (role IN ('ADMIN', 'RECEPTIONIST', 'VEHICLE_MANAGER')),
     enabled        BOOLEAN      NOT NULL DEFAULT TRUE,
     created_at     TIMESTAMPTZ  NOT NULL DEFAULT now(),
     security_stamp BIGINT       NOT NULL DEFAULT 0,      -- bumped on username/role/enabled/password change; signs out sessions
@@ -149,7 +149,7 @@ CREATE TABLE visitor_id_card_image (
 
 -- ------------------------------------------------------------------ reference numbers
 CREATE TABLE reference_counter (
-    counter_name  VARCHAR(20) NOT NULL,                   -- 'VIS' or 'CUS'
+    counter_name  VARCHAR(20) NOT NULL,                   -- 'VIS', 'CUS' or 'VEH'
     counter_date  DATE        NOT NULL,
     last_value    INTEGER     NOT NULL,
     PRIMARY KEY (counter_name, counter_date)
@@ -226,3 +226,57 @@ INSERT INTO custody_items (item_name) VALUES
 
 -- The administrator account is NOT created here: the backend seeds it at start-up from
 -- APP_ADMIN_USERNAME / APP_ADMIN_PASSWORD so that no password appears in SQL files.
+
+-- =====================================================================================
+-- Vehicle Management: gate log (V9 adds the VEHICLE_MANAGER role to the app_user check above;
+-- V10 replaces the V9 fleet tables with these two).
+-- =====================================================================================
+
+-- ------------------------------------------------------------------ company vehicles (dropdown)
+CREATE TABLE company_vehicle (
+    id                   BIGSERIAL    PRIMARY KEY,
+    -- As displayed, e.g. "WP CAB-1234".
+    registration_number  VARCHAR(20)  NOT NULL,
+    -- Letters and digits only, upper case ("WPCAB1234"): "WP CAB-1234" and "wp cab 1234" are the same vehicle.
+    registration_key     VARCHAR(20)  NOT NULL CHECK (registration_key ~ '^[A-Z0-9]{2,20}$'),
+    -- Optional label shown in the dropdown, e.g. "Toyota Hiace - Director General".
+    description          VARCHAR(100),
+    -- Inactive vehicles are hidden from the dropdown; their gate records are kept.
+    active               BOOLEAN      NOT NULL DEFAULT TRUE,
+    created_at           TIMESTAMPTZ  NOT NULL,
+    updated_at           TIMESTAMPTZ
+);
+CREATE UNIQUE INDEX ux_company_vehicle_registration ON company_vehicle (registration_key);
+
+-- ------------------------------------------------------------------ gate entries
+CREATE TABLE gate_entry (
+    id                   BIGSERIAL    PRIMARY KEY,
+    entry_reference      VARCHAR(20)  NOT NULL UNIQUE,                 -- e.g. VEH-20261216-0001
+    -- Set for a company vehicle; NULL for any other vehicle.
+    company_vehicle_id   BIGINT       REFERENCES company_vehicle (id) ON DELETE RESTRICT,
+    -- Number plate as recorded at the gate (copied from the company vehicle, or typed).
+    registration_number  VARCHAR(20)  NOT NULL,
+    registration_key     VARCHAR(20)  NOT NULL CHECK (registration_key ~ '^[A-Z0-9]{2,20}$'),
+    note                 VARCHAR(300),
+    check_in_time        TIMESTAMPTZ  NOT NULL,
+    checked_in_by        BIGINT       NOT NULL REFERENCES app_user (id),
+    check_out_time       TIMESTAMPTZ,
+    checked_out_by       BIGINT       REFERENCES app_user (id),
+    status               VARCHAR(12)  NOT NULL CHECK (status IN ('INSIDE', 'CHECKED_OUT')),
+    version              BIGINT       NOT NULL DEFAULT 0,
+    -- Inside: no exit yet. Checked out: exit time (not before entry) and the officer are recorded.
+    CONSTRAINT ck_gate_entry_exit CHECK (
+        (status = 'INSIDE' AND check_out_time IS NULL AND checked_out_by IS NULL)
+        OR
+        (status = 'CHECKED_OUT' AND check_out_time IS NOT NULL AND check_out_time >= check_in_time
+            AND checked_out_by IS NOT NULL)
+    )
+);
+-- A vehicle cannot be checked in twice without leaving in between (safe under concurrency).
+CREATE UNIQUE INDEX ux_gate_entry_one_inside ON gate_entry (registration_key) WHERE status = 'INSIDE';
+CREATE INDEX ix_gate_entry_check_in_time ON gate_entry (check_in_time DESC);
+CREATE INDEX ix_gate_entry_check_out_time ON gate_entry (check_out_time DESC);
+CREATE INDEX ix_gate_entry_company_vehicle ON gate_entry (company_vehicle_id);
+
+COMMENT ON TABLE company_vehicle IS 'Company vehicles offered in the gate check-in dropdown (maintained by administrators)';
+COMMENT ON TABLE gate_entry IS 'Vehicles coming in (check-in) and going out (check-out) through the gate';

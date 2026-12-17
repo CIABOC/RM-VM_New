@@ -1,16 +1,22 @@
-import { LayoutDashboard, LogOut, Settings, UserPlus, UserRound, Users } from 'lucide-react'
+import { CarFront, LayoutDashboard, Settings, UserPlus, Users } from 'lucide-react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import { LOGIN_PATH, VEHICLE_HOME } from '../lib/access'
 import { cn, Emblem } from './ui'
+import { UserMenu } from './UserMenu'
 
 const DASHBOARD = { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true }
 const NEW_VISITOR = { to: '/check-in', label: 'Check In', icon: UserPlus, end: false }
 const VISITORS = { to: '/visitors', label: 'Visitors', icon: Users, end: false }
 const ADMINISTRATION = { to: '/admin', label: 'Administration', icon: Settings, end: false }
+const VEHICLES = { to: VEHICLE_HOME, label: 'Vehicle Management', icon: CarFront, end: false }
 
-/** Reception checks visitors in and out; administrators view visitors and run the administration area. */
+/**
+ * Reception checks visitors in and out; administrators view visitors, run the administration area and
+ * can switch to the Vehicle Management System.
+ */
 const RECEPTION_NAV = [DASHBOARD, NEW_VISITOR, VISITORS]
-const ADMIN_NAV = [DASHBOARD, VISITORS, ADMINISTRATION]
+const ADMIN_NAV = [DASHBOARD, VISITORS, ADMINISTRATION, VEHICLES]
 
 export function AppShell() {
   const { user, logout } = useAuth()
@@ -19,7 +25,7 @@ export function AppShell() {
 
   const handleLogout = async () => {
     await logout()
-    navigate('/login', { replace: true })
+    navigate(LOGIN_PATH, { replace: true })
   }
 
   return (
@@ -58,31 +64,7 @@ export function AppShell() {
           </nav>
 
           <div className="flex items-center gap-3 border-l border-white/15 pl-5">
-            <NavLink
-              to="/account"
-              title="My account — change password"
-              className={({ isActive }) =>
-                cn(
-                  'flex items-center gap-2.5 rounded-md px-2 py-1.5 transition-colors hover:bg-white/10',
-                  isActive && 'bg-white/10',
-                )
-              }
-            >
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gold-500/20 text-gold-400">
-                <UserRound className="h-4 w-4" />
-              </span>
-              <span className="hidden text-right leading-tight lg:block">
-                <span className="block text-sm font-medium">{user?.fullName}</span>
-                <span className="block text-xs text-white/60">{user?.role === 'ADMIN' ? 'Administrator' : 'Reception'} · My account</span>
-              </span>
-            </NavLink>
-            <button
-              onClick={handleLogout}
-              className="inline-flex items-center gap-2 rounded-md border border-white/20 px-3 py-2 text-sm font-medium text-white/90 transition-colors hover:border-gold-500 hover:text-white"
-            >
-              <LogOut className="h-4 w-4" />
-              <span className="hidden sm:inline">Logout</span>
-            </button>
+            <UserMenu accountPath="/account" onLogout={handleLogout} />
           </div>
         </div>
         <div className="h-[3px] bg-gold-500" />

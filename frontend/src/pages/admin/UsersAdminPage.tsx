@@ -1,11 +1,12 @@
 import { AlertCircle, Eye, EyeOff, KeyRound, Pencil, RefreshCw, ShieldCheck, UserPlus } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { toApiError } from '../../api/client'
 import { adminApi } from '../../api/endpoints'
 import type { AdminUser, Role } from '../../api/types'
 import { useAuth } from '../../auth/AuthContext'
 import { useToast } from '../../components/Toast'
 import { Alert, cn, Modal, Spinner } from '../../components/ui'
+import { ROLE_LABELS } from '../../lib/access'
 import { formatDateTime } from '../../lib/format'
 import { ActiveBadge, FormField, RowButton, SearchBox, Switch } from './adminUi'
 
@@ -13,7 +14,7 @@ const USERNAME_PATTERN = /^[A-Za-z0-9._-]{3,50}$/
 const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).{8,128}$/
 const PASSWORD_RULE = 'At least 8 characters, including a letter and a number'
 
-const ROLE_LABELS: Record<Role, string> = { ADMIN: 'Administrator', RECEPTIONIST: 'Receptionist' }
+const ALL_ROLES = Object.keys(ROLE_LABELS) as Role[]
 
 type Errors = Record<string, string>
 
@@ -37,7 +38,15 @@ function validatePassword(password: string, confirm: string, errors: Errors) {
   if (password && confirm !== password) errors.confirmPassword = 'The passwords do not match'
 }
 
-export function UsersAdminPage() {
+/**
+ * Staff accounts. With `roles` the page shows and creates only those roles (the Vehicle Users page
+ * manages vehicle managers this way); the backend applies the same account rules either way.
+ */
+export function UsersAdminPage({ roles, title = 'User accounts', description }: {
+  roles?: Role[]
+  title?: string
+  description?: ReactNode
+} = {}) {
   const { user: me, refreshUser } = useAuth()
   const { notify } = useToast()
   const [users, setUsers] = useState<AdminUser[]>([])
@@ -62,10 +71,12 @@ export function UsersAdminPage() {
     void reload()
   }, [reload])
 
+  const managed = useMemo(() => (roles ? users.filter((u) => roles.includes(u.role)) : users), [users, roles])
+
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return q ? users.filter((u) => `${u.fullName} ${u.username}`.toLowerCase().includes(q)) : users
-  }, [users, query])
+    return q ? managed.filter((u) => `${u.fullName} ${u.username}`.toLowerCase().includes(q)) : managed
+  }, [managed, query])
 
   const afterSave = async (saved: AdminUser, message: string) => {
     notify(message)
@@ -77,10 +88,15 @@ export function UsersAdminPage() {
     <section className="card">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line px-6 py-5">
         <div className="max-w-2xl">
-          <h2 className="text-base font-semibold text-navy-900">User accounts</h2>
+          <h2 className="text-base font-semibold text-navy-900">{title}</h2>
           <p className="mt-1 text-sm text-muted">
-            Staff who can sign in to the system. Receptionists check visitors in and out and handle custody; administrators can also
-            use this area. Accounts are never deleted — disable an account to stop it signing in (it is signed out immediately).
+            {description ?? (
+              <>
+                Staff who can sign in. Receptionists check visitors in and out and handle custody; vehicle managers use only the
+                Vehicle Management System; administrators can also use this area.
+              </>
+            )}{' '}
+            Accounts are never deleted — disable an account to stop it signing in (it is signed out immediately).
           </p>
         </div>
         <button className="btn btn-primary" onClick={() => setEditing({ user: null })}>
@@ -91,7 +107,7 @@ export function UsersAdminPage() {
       <div className="flex flex-wrap items-center gap-3 px-6 py-4">
         <SearchBox value={query} onChange={setQuery} placeholder="Search by name or username…" />
         <span className="ml-auto text-xs text-muted">
-          {users.filter((u) => u.enabled).length} enabled of {users.length}
+          {managed.filter((u) => u.enabled).length} enabled of {managed.length}
         </span>
       </div>
 
@@ -132,7 +148,7 @@ export function UsersAdminPage() {
                         <ShieldCheck className="h-3.5 w-3.5" /> Administrator
                       </span>
                     ) : (
-                      <span className="text-xs font-medium text-ink">Receptionist</span>
+                      <span className="text-xs font-medium text-ink">{ROLE_LABELS[u.role]}</span>
                     )}
                   </td>
                   <td className="px-6 py-3"><ActiveBadge active={u.enabled} activeLabel="Enabled" inactiveLabel="Disabled" /></td>
@@ -152,6 +168,7 @@ export function UsersAdminPage() {
         <UserDialog
           user={editing.user}
           isSelf={editing.user?.id === me?.id}
+          roleOptions={roles ?? ALL_ROLES}
           onClose={() => setEditing(null)}
           onSaved={async (saved) => {
             setEditing(null)
@@ -176,16 +193,19 @@ export function UsersAdminPage() {
 
 // ------------------------------------------------------------------ create / edit
 
-function UserDialog({ user, isSelf, onClose, onSaved }: {
+function UserDialog({ user, isSelf, roleOptions, onClose, onSaved }: {
   user: AdminUser | null
   isSelf: boolean
+  roleOptions: Role[]
   onClose: () => void
   onSaved: (saved: AdminUser) => Promise<void>
 }) {
   const creating = user === null
   const [fullName, setFullName] = useState(user?.fullName ?? '')
   const [username, setUsername] = useState(user?.username ?? '')
-  const [role, setRole] = useState<Role>(user?.role ?? 'RECEPTIONIST')
+  const [role, setRole] = useState<Role>(
+    user?.role ?? (roleOptions.includes('RECEPTIONIST') ? 'RECEPTIONIST' : roleOptions[0]),
+  )
   const [enabled, setEnabled] = useState(user?.enabled ?? true)
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -253,7 +273,7 @@ function UserDialog({ user, isSelf, onClose, onSaved }: {
           <FormField id="user-role" label="Role" required error={errors.role}
             hint={isSelf ? 'You cannot remove your own administrator role.' : undefined}>
             <select id="user-role" className="input" value={role} onChange={(e) => setRole(e.target.value as Role)} disabled={isSelf}>
-              {(Object.keys(ROLE_LABELS) as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
+              {roleOptions.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
             </select>
           </FormField>
         </div>

@@ -47,6 +47,13 @@ public class AuditService {
     public static final String REFERENCE_DATA_CREATED = "REFERENCE_DATA_CREATED";
     public static final String REFERENCE_DATA_UPDATED = "REFERENCE_DATA_UPDATED";
     public static final String REFERENCE_DATA_DELETED = "REFERENCE_DATA_DELETED";
+    /** Correct password, but the account's role may not use the module it signed in to. */
+    public static final String LOGIN_DENIED_MODULE = "LOGIN_DENIED_MODULE";
+    // Vehicle gate log (company vehicle list changes use REFERENCE_DATA_* with entity COMPANY_VEHICLE)
+    public static final String VEHICLE_CHECKED_IN = "VEHICLE_CHECKED_IN";
+    public static final String VEHICLE_CHECKED_OUT = "VEHICLE_CHECKED_OUT";
+    /** A refused gate check-in (already inside) or check-out (already left). */
+    public static final String VEHICLE_GATE_BLOCKED = "VEHICLE_GATE_BLOCKED";
 
     private static final Logger auditLog = LoggerFactory.getLogger("AUDIT");
 

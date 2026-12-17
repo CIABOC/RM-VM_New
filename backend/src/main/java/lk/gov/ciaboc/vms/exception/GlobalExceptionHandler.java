@@ -87,6 +87,13 @@ public class GlobalExceptionHandler {
             return error(HttpStatus.CONFLICT, BusinessRuleException.ACTIVE_VISIT_EXISTS,
                     "This person is already inside the premises. Check them out before checking them in again.", null);
         }
+        if (detail.contains("ux_gate_entry_one_inside")) {
+            return error(HttpStatus.CONFLICT, BusinessRuleException.VEHICLE_ALREADY_INSIDE,
+                    "This vehicle has just been checked in at the gate. Check it out before checking it in again.", null);
+        }
+        if (detail.contains("ux_company_vehicle_registration")) {
+            return validation(Map.of("registrationNumber", "This company vehicle is already in the list"));
+        }
         // Unique names, when two administrators save the same value at the same moment.
         Map<String, String[]> uniqueNames = Map.of(
                 "ux_app_user_username", new String[] {"username", "This username is already taken"},
@@ -101,6 +108,11 @@ public class GlobalExceptionHandler {
         log.warn("Data integrity violation: {}", detail);
         return error(HttpStatus.CONFLICT, "DATA_CONFLICT",
                 "The record conflicts with existing data. Refresh and try again.", null);
+    }
+
+    @ExceptionHandler(ModuleAccessDeniedException.class)
+    ResponseEntity<ApiError> moduleDenied(ModuleAccessDeniedException ex) {
+        return error(HttpStatus.FORBIDDEN, "MODULE_NOT_PERMITTED", ex.getMessage(), null);
     }
 
     @ExceptionHandler(LockedException.class)

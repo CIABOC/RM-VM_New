@@ -15,6 +15,11 @@ public class BusinessRuleException extends RuntimeException {
     public static final String LAST_ADMINISTRATOR = "LAST_ADMINISTRATOR";
     public static final String OWN_ACCOUNT = "OWN_ACCOUNT";
     public static final String IN_USE = "IN_USE";
+    // Vehicle gate log
+    /** Check-in of a vehicle that is already inside (it must be checked out first). */
+    public static final String VEHICLE_ALREADY_INSIDE = "VEHICLE_ALREADY_INSIDE";
+    /** Check-out of a vehicle that has already left. */
+    public static final String VEHICLE_ALREADY_CHECKED_OUT = "VEHICLE_ALREADY_CHECKED_OUT";
 
     private final String code;
     private final transient Object details;

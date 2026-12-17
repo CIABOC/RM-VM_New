@@ -1,4 +1,6 @@
-export type Role = 'ADMIN' | 'RECEPTIONIST'
+export type Role = 'ADMIN' | 'RECEPTIONIST' | 'VEHICLE_MANAGER'
+/** The two systems sharing one sign-in: Visitor Management and Vehicle Management. */
+export type SystemModule = 'VISITOR' | 'VEHICLE'
 export type Gender = 'MALE' | 'FEMALE'
 export type VisitorStatus = 'INSIDE' | 'CHECKED_OUT'
 export type CustodyStatus = 'PENDING_RELEASE' | 'RELEASED'
@@ -237,4 +239,70 @@ export interface AdminCustodyItem {
   id: number
   itemName: string
   active: boolean
+}
+
+// ------------------------------------------------------------------ vehicle gate log
+
+/** A vehicle recorded at the gate is inside the premises, or has gone out again. */
+export type GateEntryStatus = 'INSIDE' | 'CHECKED_OUT'
+export type GateVehicleType = 'COMPANY' | 'OTHER'
+
+/** Company vehicle in the gate check-in dropdown (maintained by administrators). */
+export interface CompanyVehicle {
+  id: number
+  registrationNumber: string
+  description: string | null
+  active: boolean
+}
+
+export interface CompanyVehicleRequest {
+  registrationNumber: string
+  description: string | null
+  active: boolean
+}
+
+/** A vehicle coming in: a company vehicle from the dropdown, or any other vehicle by number plate. */
+export interface GateCheckInRequest {
+  companyVehicleId: number | null
+  registrationNumber: string | null
+  note: string | null
+}
+
+export interface GateEntry {
+  id: number
+  entryReference: string
+  companyVehicleId: number | null
+  companyVehicle: boolean
+  registrationNumber: string
+  /** The company vehicle's description; null for other vehicles. */
+  description: string | null
+  note: string | null
+  checkInTime: string
+  checkedInBy: string
+  checkOutTime: string | null
+  checkedOutBy: string | null
+  status: GateEntryStatus
+}
+
+export interface GateDashboard {
+  date: string
+  serverTime: string
+  insideNow: number
+  companyVehiclesInside: number
+  otherVehiclesInside: number
+  checkedInToday: number
+  checkedOutToday: number
+  inside: GateEntry[]
+  recentCheckIns: GateEntry[]
+  recentCheckOuts: GateEntry[]
+}
+
+export interface GateEntryQuery {
+  q?: string
+  from?: string
+  to?: string
+  status?: GateEntryStatus | ''
+  type?: GateVehicleType | ''
+  page?: number
+  size?: number
 }

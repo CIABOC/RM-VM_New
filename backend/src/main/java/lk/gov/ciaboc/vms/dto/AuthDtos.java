@@ -5,15 +5,21 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lk.gov.ciaboc.vms.domain.Role;
+import lk.gov.ciaboc.vms.domain.SystemModule;
 
 public final class AuthDtos {
 
     private AuthDtos() {
     }
 
+    /**
+     * {@code module}: the sign-in page used (VISITOR at /login, VEHICLE at /vehicle-login). An account
+     * whose role may not use that module is refused. Optional for older clients (no module check).
+     */
     public record LoginRequest(
             @NotBlank(message = "Username is required") @Size(max = 50) String username,
-            @NotBlank(message = "Password is required") @Size(max = 128) String password) {
+            @NotBlank(message = "Password is required") @Size(max = 128) String password,
+            SystemModule module) {
     }
 
     public record UserResponse(Long id, String username, String fullName, Role role) {

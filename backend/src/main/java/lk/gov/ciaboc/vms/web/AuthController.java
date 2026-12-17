@@ -3,7 +3,9 @@ package lk.gov.ciaboc.vms.web;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import lk.gov.ciaboc.vms.domain.SystemModule;
 import lk.gov.ciaboc.vms.dto.AuthDtos.LoginRequest;
+import lk.gov.ciaboc.vms.exception.ModuleAccessDeniedException;
 import lk.gov.ciaboc.vms.dto.AuthDtos.PasswordChangeRequest;
 import lk.gov.ciaboc.vms.dto.AuthDtos.UserResponse;
 import lk.gov.ciaboc.vms.security.AppUserPrincipal;
@@ -76,6 +78,16 @@ public class AuthController {
             throw ex;
         }
         loginAttempts.recordSuccess(username);
+
+        // Each sign-in page belongs to one module; refuse roles that may not use it (no session is created).
+        AppUserPrincipal authenticated = (AppUserPrincipal) authentication.getPrincipal();
+        if (body.module() != null && !body.module().permits(authenticated.getRole())) {
+            audit.recordIndependently(authenticated.getUsername(), AuditService.LOGIN_DENIED_MODULE, "USER",
+                    authenticated.getUsername(), "module=%s role=%s".formatted(body.module(), authenticated.getRole()));
+            throw new ModuleAccessDeniedException(body.module() == SystemModule.VEHICLE
+                    ? "This account does not have access to the Vehicle Management System."
+                    : "This account is for the Vehicle Management System. Sign in on the Vehicle Management sign-in page.");
+        }
 
         // New session id on sign-in (session fixation protection), then store the security context.
         request.getSession(true);

@@ -9,6 +9,7 @@ interface AuthContextValue {
   user: User | null
   status: Status
   sessionExpired: boolean
+  /** Signs in to one system; the server refuses an account that cannot use it, before any session exists. */
   login: (username: string, password: string) => Promise<User>
   logout: () => Promise<void>
   /** Reloads the signed-in user (e.g. after administrators edit their own account). */

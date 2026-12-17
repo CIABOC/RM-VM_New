@@ -36,7 +36,8 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 /**
  * Session-based security for the SPA: the session id travels in an HttpOnly cookie, every
  * state-changing request carries a CSRF token, and every /api endpoint except login requires an
- * authenticated reception user.
+ * authenticated user whose role may use it: Visitor Management (ADMIN, RECEPTIONIST) or Vehicle
+ * Management (ADMIN, VEHICLE_MANAGER). Both modules share the one sign-in and user table.
  */
 @Configuration
 @EnableWebSecurity
@@ -67,12 +68,21 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
                         .requestMatchers("/error").permitAll()
+                        // Own account (who am I, sign out, change password): every role.
+                        .requestMatchers("/api/auth/**").authenticated()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        // Vehicle Management (gate log): vehicle managers and administrators record vehicles
+                        // coming in and going out. Only administrators change the company vehicle list
+                        // (/api/admin/company-vehicles, covered by the rule above).
+                        .requestMatchers(HttpMethod.GET, "/api/vehicles/**").hasAnyRole("ADMIN", "VEHICLE_MANAGER")
+                        .requestMatchers(HttpMethod.POST, "/api/vehicles/**").hasAnyRole("ADMIN", "VEHICLE_MANAGER")
+                        .requestMatchers("/api/vehicles/**").denyAll()
                         // Reception work (register, check out, custody changes, returning-visitor lookup).
                         // Administrators have view-only access to visitor records.
                         .requestMatchers(HttpMethod.POST, "/api/visitors", "/api/visitors/**", "/api/custody", "/api/custody/**")
                                 .hasRole("RECEPTIONIST")
                         .requestMatchers(HttpMethod.GET, "/api/visitors/lookup").hasRole("RECEPTIONIST")
+                        // Everything else is Visitor Management: vehicle managers have no access.
                         .requestMatchers("/api/**").hasAnyRole("ADMIN", "RECEPTIONIST")
                         .anyRequest().denyAll())
                 // Disabled or changed accounts lose their session on the next request.
